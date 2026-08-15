@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "Dip Radar",
+    "slug": "dip-radar",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#05070B",
+    "android": {
+      "package": "com.personal.dipradar",
+      "backgroundColor": "#05070B",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0E14"
+      }
+    }
+  }
+}
+

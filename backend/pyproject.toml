@@ -1,0 +1,19 @@
+[project]
+name = "dip-radar-backend"
+version = "1.0.0"
+description = "DipRadar stock dip decomposition engine and email alert backend"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "fastapi>=0.100.0",
+    "uvicorn>=0.22.0",
+    "yfinance>=0.2.28",
+    "pandas>=2.0.0",
+    "pydantic>=2.0.0",
+    "python-dotenv>=1.0.0",
+    "requests>=2.31.0",
+    "email-validator>=2.0.0",
+]
+
+[dependency-groups]
+dev = []

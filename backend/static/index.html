@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DipRadar — Stock Dip Classification & Alert System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #1f293d;
+      --border: #26334d;
+      --text: #f3f4f6;
+      --text-dim: #9ca3af;
+      --text-faint: #6b7280;
+      --amber: #f5a623;
+      --amber-glow: rgba(245, 166, 35, 0.2);
+      --green: #10b981;
+      --green-glow: rgba(16, 185, 129, 0.2);
+      --red: #ef4444;
+      --red-glow: rgba(239, 68, 68, 0.2);
+      --blue: #3b82f6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: rgba(17, 24, 39, 0.8);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+    .brand-mark {
+      width: 12px;
+      height: 12px;
+      background: var(--amber);
+      transform: rotate(45deg);
+      border-radius: 2px;
+      box-shadow: 0 0 12px var(--amber);
+    }
+    .brand span { color: var(--amber); }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .badge-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: var(--green);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .dot { width: 7px; height: 7px; background: var(--green); border-radius: 50%; box-shadow: 0 0 8px var(--green); }
+
+    .btn {
+      background: var(--amber);
+      color: #0d0e12;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 4px 16px var(--amber-glow); }
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: #2a3752; }
+
+    main {
+      flex: 1;
+      max-width: 1280px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 32px 24px;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 28px;
+    }
+
+    .section-title {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-faint);
+      margin-bottom: 16px;
+      font-weight: 700;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+    }
+    .stat-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 28px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+    .stat-lbl { font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .dips-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .filter-tabs {
+      display: flex;
+      gap: 8px;
+      background: var(--surface);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .filter-tab {
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-dim);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .filter-tab.active { background: var(--surface-2); color: var(--amber); }
+
+    .dip-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+      transition: border-color 0.2s ease;
+    }
+    .dip-card:hover { border-color: #3b4d75; }
+
+    .dip-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .ticker { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 800; }
+    .company-name { font-size: 13px; color: var(--text-dim); margin-top: 2px; }
+    .price-group { text-align: right; }
+    .price { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; }
+    .drop { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700; color: var(--red); }
+
+    .tag {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-top: 12px;
+    }
+    .tag-market { background: rgba(16, 185, 129, 0.15); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.3); }
+    .tag-company { background: rgba(239, 68, 68, 0.15); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.3); }
+    .tag-mixed { background: rgba(245, 166, 35, 0.15); color: var(--amber); border: 1px solid rgba(245, 166, 35, 0.3); }
+
+    .attribution-bar {
+      height: 8px;
+      background: #0d121c;
+      border-radius: 4px;
+      overflow: hidden;
+      display: flex;
+      margin-top: 14px;
+    }
+    .attr-market { background: var(--green); }
+    .attr-company { background: var(--red); }
+
+    .attr-labels {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--text-faint);
+      margin-top: 6px;
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      background: #0c101a;
+      padding: 12px;
+      border-radius: 10px;
+      margin-top: 14px;
+      font-size: 12px;
+    }
+    .detail-item span { display: block; color: var(--text-faint); font-size: 10px; text-transform: uppercase; margin-bottom: 2px; }
+    .detail-item strong { font-family: 'JetBrains Mono', monospace; color: var(--text); }
+
+    .news-box {
+      background: rgba(245, 166, 35, 0.06);
+      border-left: 3px solid var(--amber);
+      padding: 12px 14px;
+      border-radius: 0 10px 10px 0;
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 6px; font-weight: 600; }
+    .form-control {
+      width: 100%;
+      background: #0c101a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+    }
+    .form-control:focus { outline: none; border-color: var(--amber); }
+
+    .sent-email-item {
+      background: #0c101a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .sent-email-item:hover { border-color: var(--amber); }
+    .sent-email-head { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 4px; }
+    .sent-email-sub { color: var(--text-faint); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(6px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      padding: 20px;
+    }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      max-width: 650px;
+      width: 100%;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-body {
+      padding: 20px;
+      overflow-y: auto;
+      background: #070a0f;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="brand-mark"></div>
+      Dip<span>Radar</span> Analysis Platform
+    </div>
+    <div class="header-actions">
+      <div class="badge-status">
+        <div class="dot"></div> Backend Online
+      </div>
+      <button class="btn" onclick="triggerAlerts()">⚡ Send Dip Alert Email</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="main-content">
+      
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-val" id="stat-total" style="color: var(--amber)">0</div>
+          <div class="stat-lbl">Active Dips Detected</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="stat-market" style="color: var(--green)">0</div>
+          <div class="stat-lbl">Temporary Market Dips</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="stat-company" style="color: var(--red)">0</div>
+          <div class="stat-lbl">Company Concerns</div>
+        </div>
+      </div>
+
+      <div class="dips-header">
+        <h2 style="font-size: 18px; font-weight: 800;">Market Decomposition Feed</h2>
+        <div class="filter-tabs">
+          <div class="filter-tab active" onclick="setFilter('all', this)">All Dips</div>
+          <div class="filter-tab" onclick="setFilter('market', this)">Temporary Dips Only</div>
+          <div class="filter-tab" onclick="setFilter('company', this)">Company Dips</div>
+        </div>
+      </div>
+
+      <div id="dips-container">
+        <!-- Dip cards populated dynamically -->
+      </div>
+    </div>
+
+    <div class="sidebar">
+      
+      <!-- Subscription Panel -->
+      <div class="panel">
+        <div class="section-title">Register Email Subscription</div>
+        <form id="subscribe-form" onsubmit="handleSubscribe(event)">
+          <div class="form-group">
+            <label>Recipient Email Address</label>
+            <input type="email" id="sub-email" class="form-control" placeholder="investor@example.com" required value="investor@example.com">
+          </div>
+          <div class="form-group">
+            <label>Dip Sensitivity Threshold (%)</label>
+            <input type="number" id="sub-threshold" class="form-control" value="3.0" step="0.5" min="1" max="15">
+          </div>
+          <button type="submit" class="btn" style="width: 100%; justify-content: center; margin-top: 6px;">
+            Save Email Settings
+          </button>
+        </form>
+      </div>
+
+      <!-- Sent Email Logs -->
+      <div class="panel">
+        <div class="section-title">Sent Alert Previews</div>
+        <div id="sent-emails-list">
+          <p style="font-size: 12px; color: var(--text-faint);">No email alerts sent yet. Click "Send Dip Alert Email" above to test!</p>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Modal for Email HTML Preview -->
+  <div class="modal-overlay" id="email-modal" onclick="closeModal(event)">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3 style="font-size: 15px; font-weight: 700;" id="modal-title">Sent Email Preview</h3>
+        <button class="btn btn-secondary" onclick="document.getElementById('email-modal').style.display='none'">Close</button>
+      </div>
+      <div class="modal-body" id="modal-content">
+        <!-- Rendered Email HTML -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allDips = [];
+    let currentFilter = 'all';
+
+    async function fetchDips() {
+      try {
+        const res = await fetch('/api/dips?threshold=3.0');
+        const data = await res.json();
+        allDips = data.dips || [];
+        updateStats();
+        renderDips();
+      } catch (err) {
+        console.error("Failed fetching dips:", err);
+      }
+    }
+
+    function updateStats() {
+      document.getElementById('stat-total').innerText = allDips.length;
+      document.getElementById('stat-market').innerText = allDips.filter(d => d.cls === 'market').length;
+      document.getElementById('stat-company').innerText = allDips.filter(d => d.cls === 'company').length;
+    }
+
+    function setFilter(filter, el) {
+      currentFilter = filter;
+      document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      renderDips();
+    }
+
+    function renderDips() {
+      const container = document.getElementById('dips-container');
+      let filtered = allDips;
+      if (currentFilter === 'market') filtered = allDips.filter(d => d.cls === 'market');
+      if (currentFilter === 'company') filtered = allDips.filter(d => d.cls === 'company');
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div style="text-align: center; padding: 48px; color: var(--text-faint);">No dips matching filter criteria right now.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(d => {
+        const isTemp = d.is_temporary;
+        const tagClass = d.cls === 'market' ? 'tag-market' : (d.cls === 'company' ? 'tag-company' : 'tag-mixed');
+        const badgeLabel = isTemp ? '⚡ TEMPORARY MARKET DIP (VALUE BUYING OPPORTUNITY)' : d.classification_label;
+        const mPct = Math.round(d.marketPortion * 100);
+        const cPct = Math.round(d.companyPortion * 100);
+
+        return `
+          <div class="dip-card">
+            <div class="dip-top">
+              <div>
+                <div class="ticker">${d.ticker}</div>
+                <div class="company-name">${d.name} &bull; ${d.sector}</div>
+              </div>
+              <div class="price-group">
+                <div class="price">₹${d.price}</div>
+                <div class="drop">${d.actual}%</div>
+              </div>
+            </div>
+
+            <span class="tag ${tagClass}">${badgeLabel}</span>
+
+            <div class="attribution-bar">
+              <div class="attr-market" style="width: ${mPct}%"></div>
+              <div class="attr-company" style="width: ${cPct}%"></div>
+            </div>
+            <div class="attr-labels">
+              <span>Market Drag: ${mPct}%</span>
+              <span>Company Drag: ${cPct}%</span>
+            </div>
+
+            <div class="detail-grid">
+              <div class="detail-item"><span>Beta</span><strong>${d.beta}</strong></div>
+              <div class="detail-item"><span>Expected Move</span><strong>${d.expected}%</strong></div>
+              <div class="detail-item"><span>Excess Return</span><strong>${d.excess}%</strong></div>
+              <div class="detail-item"><span>Volume Spike</span><strong>${d.volumeSpike}x</strong></div>
+            </div>
+
+            <div class="news-box">
+              <strong style="color: var(--amber)">Signal Driver:</strong> ${d.news}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function handleSubscribe(e) {
+      e.preventDefault();
+      const email = document.getElementById('sub-email').value;
+      const threshold = parseFloat(document.getElementById('sub-threshold').value);
+
+      const res = await fetch('/api/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, threshold, email_enabled: true })
+      });
+      const data = await res.json();
+      alert(data.message);
+    }
+
+    async function triggerAlerts() {
+      const email = document.getElementById('sub-email').value || "investor@example.com";
+      const res = await fetch('/api/trigger-alerts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipient_email: email, threshold: 3.0 })
+      });
+      const data = await res.json();
+      alert(`Alert dispatched! ${data.dips_found} dip(s) sent to ${email}`);
+      fetchSentEmails();
+    }
+
+    async function fetchSentEmails() {
+      const res = await fetch('/api/sent-emails');
+      const emails = await res.json();
+      const container = document.getElementById('sent-emails-list');
+
+      if (!emails || emails.length === 0) {
+        container.innerHTML = `<p style="font-size: 12px; color: var(--text-faint);">No emails logged yet.</p>`;
+        return;
+      }
+
+      container.innerHTML = emails.map(e => `
+        <div class="sent-email-item" onclick="openEmailModal(${e.id})">
+          <div class="sent-email-head">
+            <span>${e.recipient}</span>
+            <span style="color: var(--amber)">${e.dip_count} dips</span>
+          </div>
+          <div class="sent-email-sub">${e.subject}</div>
+        </div>
+      `).join('');
+    }
+
+    async function openEmailModal(id) {
+      const res = await fetch('/api/sent-emails');
+      const emails = await res.json();
+      const target = emails.find(e => e.id === id);
+      if (target) {
+        document.getElementById('modal-title').innerText = `Email Alert to: ${target.recipient}`;
+        document.getElementById('modal-content').innerHTML = target.full_html;
+        document.getElementById('email-modal').style.display = 'flex';
+      }
+    }
+
+    function closeModal(e) {
+      document.getElementById('email-modal').style.display = 'none';
+    }
+
+    // Initial Load
+    fetchDips();
+    fetchSentEmails();
+  </script>
+</body>
+</html>
