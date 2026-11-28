@@ -12,7 +12,7 @@ export default function WatchlistScreen({ watchlist, setWatchlist, onViewStockDe
       setInput('');
       return;
     }
-    setWatchlist([...watchlist, { ticker: val, name: 'Custom ticker', beta: 1 + Math.random() - 0.5, sector: '—' }]);
+    setWatchlist([...watchlist, { ticker: val, name: val, sector: 'Equity' }]);
     setInput('');
   };
 
@@ -21,7 +21,7 @@ export default function WatchlistScreen({ watchlist, setWatchlist, onViewStockDe
   };
 
   return (
-    <ScrollView style={styles.wrap} contentContainerStyle={{ padding: 16, paddingBottom: 30 }}>
+    <ScrollView style={styles.wrap} contentContainerStyle={{ padding: 16, paddingBottom: 110 }}>
       <View style={styles.inputRow}>
         <TextInput
           style={styles.input}

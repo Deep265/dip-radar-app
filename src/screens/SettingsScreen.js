@@ -69,14 +69,14 @@ export default function SettingsScreen({ threshold, setThreshold, onTriggerAlert
   const handleSaveApiKeys = () => {
     setFinnhubKey(finnhubKey);
     setAlphaVantageKey(alphaKey);
-    setStatusMsg('✅ API Keys saved successfully!');
+    setStatusMsg('API Keys saved successfully!');
   };
 
   return (
-    <ScrollView style={styles.wrap} contentContainerStyle={{ padding: 16, paddingBottom: 30 }}>
+    <ScrollView style={styles.wrap} contentContainerStyle={{ padding: 16, paddingBottom: 110 }}>
       
       {/* API Keys Section */}
-      <Section title="🔑 Data API Keys">
+      <Section title="Data API Keys">
         <View style={styles.cardBox}>
           <Text style={styles.lbl}>Finnhub API Key</Text>
           <Text style={styles.sub}>Powers news & sentiment (free at finnhub.io)</Text>
@@ -119,7 +119,7 @@ export default function SettingsScreen({ threshold, setThreshold, onTriggerAlert
               onPress={() => handleModeChange('embedded')}
             >
               <Text style={[styles.modeBtnText, engineMode === 'embedded' && styles.modeBtnTextActive]}>
-                ⚡ Standalone On-Device
+                Standalone On-Device
               </Text>
             </TouchableOpacity>
 
@@ -128,7 +128,7 @@ export default function SettingsScreen({ threshold, setThreshold, onTriggerAlert
               onPress={() => handleModeChange('server')}
             >
               <Text style={[styles.modeBtnText, engineMode === 'server' && styles.modeBtnTextActive]}>
-                🐍 Python Backend API
+                Python Backend API
               </Text>
             </TouchableOpacity>
           </View>
@@ -172,7 +172,7 @@ export default function SettingsScreen({ threshold, setThreshold, onTriggerAlert
 
         <View style={{ marginTop: 10 }}>
           <TouchableOpacity style={styles.btnSecondary} onPress={handleSendTestEmail}>
-            <Text style={styles.btnSecondaryText}>⚡ Send Test Dip Alert Now</Text>
+            <Text style={styles.btnSecondaryText}>Send Test Dip Alert Now</Text>
           </TouchableOpacity>
         </View>
 

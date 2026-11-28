@@ -6,62 +6,62 @@ import { scanWatchlistEmbedded } from '../services/embeddedAnalyzer';
 import { sendEmailAlertDirect } from '../services/emailService';
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Default Watchlist: Top 30 US + Top 20 Indian Stocks
+// Default Watchlist: Top 30 US + Top 20 Indian Stocks (No hardcoded beta)
 // ═══════════════════════════════════════════════════════════════════════════
 export const DEFAULT_STOCKS = [
   // ── US Stocks (Top 30) ──
-  { ticker: 'AAPL', name: 'Apple Inc.', beta: 1.02, sector: 'Technology' },
-  { ticker: 'MSFT', name: 'Microsoft Corp', beta: 0.95, sector: 'Technology' },
-  { ticker: 'NVDA', name: 'NVIDIA Corp', beta: 1.75, sector: 'Semiconductors' },
-  { ticker: 'AMZN', name: 'Amazon.com Inc', beta: 1.15, sector: 'Consumer' },
-  { ticker: 'GOOGL', name: 'Alphabet Inc', beta: 1.05, sector: 'Technology' },
-  { ticker: 'META', name: 'Meta Platforms', beta: 1.25, sector: 'Technology' },
-  { ticker: 'TSLA', name: 'Tesla Inc.', beta: 2.10, sector: 'Auto' },
-  { ticker: 'BRK-B', name: 'Berkshire Hathaway', beta: 0.55, sector: 'Financial' },
-  { ticker: 'JPM', name: 'JPMorgan Chase', beta: 1.10, sector: 'Banking' },
-  { ticker: 'V', name: 'Visa Inc.', beta: 0.95, sector: 'Financial' },
-  { ticker: 'UNH', name: 'UnitedHealth Group', beta: 0.75, sector: 'Healthcare' },
-  { ticker: 'JNJ', name: 'Johnson & Johnson', beta: 0.55, sector: 'Healthcare' },
-  { ticker: 'WMT', name: 'Walmart Inc.', beta: 0.50, sector: 'Retail' },
-  { ticker: 'PG', name: 'Procter & Gamble', beta: 0.45, sector: 'Consumer' },
-  { ticker: 'MA', name: 'Mastercard Inc', beta: 1.05, sector: 'Financial' },
-  { ticker: 'HD', name: 'Home Depot', beta: 1.00, sector: 'Retail' },
-  { ticker: 'XOM', name: 'Exxon Mobil', beta: 0.85, sector: 'Energy' },
-  { ticker: 'CVX', name: 'Chevron Corp', beta: 0.90, sector: 'Energy' },
-  { ticker: 'ABBV', name: 'AbbVie Inc.', beta: 0.70, sector: 'Pharma' },
-  { ticker: 'MRK', name: 'Merck & Co.', beta: 0.50, sector: 'Pharma' },
-  { ticker: 'KO', name: 'Coca-Cola Co', beta: 0.60, sector: 'Consumer' },
-  { ticker: 'PEP', name: 'PepsiCo Inc.', beta: 0.60, sector: 'Consumer' },
-  { ticker: 'COST', name: 'Costco Wholesale', beta: 0.75, sector: 'Retail' },
-  { ticker: 'AVGO', name: 'Broadcom Inc.', beta: 1.30, sector: 'Semiconductors' },
-  { ticker: 'LLY', name: 'Eli Lilly & Co', beta: 0.60, sector: 'Pharma' },
-  { ticker: 'CRM', name: 'Salesforce Inc.', beta: 1.20, sector: 'Technology' },
-  { ticker: 'NFLX', name: 'Netflix Inc.', beta: 1.40, sector: 'Entertainment' },
-  { ticker: 'AMD', name: 'AMD Inc.', beta: 1.65, sector: 'Semiconductors' },
-  { ticker: 'ORCL', name: 'Oracle Corp', beta: 1.05, sector: 'Technology' },
-  { ticker: 'INTC', name: 'Intel Corp', beta: 1.00, sector: 'Semiconductors' },
+  { ticker: 'AAPL', name: 'Apple Inc.', sector: 'Technology' },
+  { ticker: 'MSFT', name: 'Microsoft Corp', sector: 'Technology' },
+  { ticker: 'NVDA', name: 'NVIDIA Corp', sector: 'Technology' },
+  { ticker: 'AMZN', name: 'Amazon.com Inc', sector: 'Consumer' },
+  { ticker: 'GOOGL', name: 'Alphabet Inc', sector: 'Technology' },
+  { ticker: 'META', name: 'Meta Platforms', sector: 'Technology' },
+  { ticker: 'TSLA', name: 'Tesla Inc.', sector: 'Industrials' },
+  { ticker: 'BRK-B', name: 'Berkshire Hathaway', sector: 'Financials' },
+  { ticker: 'JPM', name: 'JPMorgan Chase', sector: 'Financials' },
+  { ticker: 'V', name: 'Visa Inc.', sector: 'Financials' },
+  { ticker: 'UNH', name: 'UnitedHealth Group', sector: 'Healthcare' },
+  { ticker: 'JNJ', name: 'Johnson & Johnson', sector: 'Healthcare' },
+  { ticker: 'WMT', name: 'Walmart Inc.', sector: 'Consumer' },
+  { ticker: 'PG', name: 'Procter & Gamble', sector: 'Consumer' },
+  { ticker: 'MA', name: 'Mastercard Inc', sector: 'Financials' },
+  { ticker: 'HD', name: 'Home Depot', sector: 'Consumer' },
+  { ticker: 'XOM', name: 'Exxon Mobil', sector: 'Energy' },
+  { ticker: 'CVX', name: 'Chevron Corp', sector: 'Energy' },
+  { ticker: 'ABBV', name: 'AbbVie Inc.', sector: 'Healthcare' },
+  { ticker: 'MRK', name: 'Merck & Co.', sector: 'Healthcare' },
+  { ticker: 'KO', name: 'Coca-Cola Co', sector: 'Consumer' },
+  { ticker: 'PEP', name: 'PepsiCo Inc.', sector: 'Consumer' },
+  { ticker: 'COST', name: 'Costco Wholesale', sector: 'Consumer' },
+  { ticker: 'AVGO', name: 'Broadcom Inc.', sector: 'Technology' },
+  { ticker: 'LLY', name: 'Eli Lilly & Co', sector: 'Healthcare' },
+  { ticker: 'CRM', name: 'Salesforce Inc.', sector: 'Technology' },
+  { ticker: 'NFLX', name: 'Netflix Inc.', sector: 'Telecom' },
+  { ticker: 'AMD', name: 'AMD Inc.', sector: 'Technology' },
+  { ticker: 'ORCL', name: 'Oracle Corp', sector: 'Technology' },
+  { ticker: 'INTC', name: 'Intel Corp', sector: 'Technology' },
 
   // ── Indian Stocks (Top 20) ──
-  { ticker: 'RELIANCE.NS', name: 'Reliance Industries', beta: 0.92, sector: 'Energy' },
-  { ticker: 'TCS.NS', name: 'Tata Consultancy', beta: 0.65, sector: 'IT Services' },
-  { ticker: 'HDFCBANK.NS', name: 'HDFC Bank', beta: 1.05, sector: 'Banking' },
-  { ticker: 'INFY.NS', name: 'Infosys Ltd', beta: 0.78, sector: 'IT Services' },
-  { ticker: 'ICICIBANK.NS', name: 'ICICI Bank', beta: 1.10, sector: 'Banking' },
-  { ticker: 'HINDUNILVR.NS', name: 'Hindustan Unilever', beta: 0.45, sector: 'FMCG' },
-  { ticker: 'SBIN.NS', name: 'State Bank of India', beta: 1.25, sector: 'Banking' },
-  { ticker: 'BHARTIARTL.NS', name: 'Bharti Airtel', beta: 0.80, sector: 'Telecom' },
-  { ticker: 'ITC.NS', name: 'ITC Ltd', beta: 0.50, sector: 'FMCG' },
-  { ticker: 'KOTAKBANK.NS', name: 'Kotak Mahindra Bank', beta: 0.95, sector: 'Banking' },
-  { ticker: 'LT.NS', name: 'Larsen & Toubro', beta: 1.15, sector: 'Infrastructure' },
-  { ticker: 'HCLTECH.NS', name: 'HCL Technologies', beta: 0.72, sector: 'IT Services' },
-  { ticker: 'AXISBANK.NS', name: 'Axis Bank', beta: 1.20, sector: 'Banking' },
-  { ticker: 'ASIANPAINT.NS', name: 'Asian Paints', beta: 0.68, sector: 'Consumer' },
-  { ticker: 'MARUTI.NS', name: 'Maruti Suzuki', beta: 0.85, sector: 'Auto' },
-  { ticker: 'SUNPHARMA.NS', name: 'Sun Pharma', beta: 0.55, sector: 'Pharma' },
-  { ticker: 'TATAMOTORS.NS', name: 'Tata Motors', beta: 1.35, sector: 'Auto' },
-  { ticker: 'TITAN.NS', name: 'Titan Company', beta: 0.90, sector: 'Consumer' },
-  { ticker: 'BAJFINANCE.NS', name: 'Bajaj Finance', beta: 1.30, sector: 'Financial' },
-  { ticker: 'WIPRO.NS', name: 'Wipro Ltd', beta: 0.70, sector: 'IT Services' },
+  { ticker: 'RELIANCE.NS', name: 'Reliance Industries', sector: 'Energy' },
+  { ticker: 'TCS.NS', name: 'Tata Consultancy', sector: 'Technology' },
+  { ticker: 'HDFCBANK.NS', name: 'HDFC Bank', sector: 'Financials' },
+  { ticker: 'INFY.NS', name: 'Infosys Ltd', sector: 'Technology' },
+  { ticker: 'ICICIBANK.NS', name: 'ICICI Bank', sector: 'Financials' },
+  { ticker: 'HINDUNILVR.NS', name: 'Hindustan Unilever', sector: 'Consumer' },
+  { ticker: 'SBIN.NS', name: 'State Bank of India', sector: 'Financials' },
+  { ticker: 'BHARTIARTL.NS', name: 'Bharti Airtel', sector: 'Telecom' },
+  { ticker: 'ITC.NS', name: 'ITC Ltd', sector: 'Consumer' },
+  { ticker: 'KOTAKBANK.NS', name: 'Kotak Mahindra Bank', sector: 'Financials' },
+  { ticker: 'LT.NS', name: 'Larsen & Toubro', sector: 'Industrials' },
+  { ticker: 'HCLTECH.NS', name: 'HCL Technologies', sector: 'Technology' },
+  { ticker: 'AXISBANK.NS', name: 'Axis Bank', sector: 'Financials' },
+  { ticker: 'ASIANPAINT.NS', name: 'Asian Paints', sector: 'Consumer' },
+  { ticker: 'MARUTI.NS', name: 'Maruti Suzuki', sector: 'Industrials' },
+  { ticker: 'SUNPHARMA.NS', name: 'Sun Pharma', sector: 'Healthcare' },
+  { ticker: 'TATAMOTORS.NS', name: 'Tata Motors', sector: 'Industrials' },
+  { ticker: 'TITAN.NS', name: 'Titan Company', sector: 'Consumer' },
+  { ticker: 'BAJFINANCE.NS', name: 'Bajaj Finance', sector: 'Financials' },
+  { ticker: 'WIPRO.NS', name: 'Wipro Ltd', sector: 'Technology' },
 ];
 
 let ENGINE_MODE = 'embedded'; // 'embedded' (on-device) or 'server' (python backend)
@@ -92,7 +92,6 @@ export function setApiKeys({ resendApiKey, webhookUrl }) {
 
 /**
  * Fetches latest dip moves.
- * Uses Embedded On-Device Engine by default; falls back to Python server or simulation.
  */
 export async function fetchLatestMoves(watchlistStocks, thresholdPct) {
   if (ENGINE_MODE === 'embedded') {
@@ -117,7 +116,7 @@ export async function fetchLatestMoves(watchlistStocks, thresholdPct) {
       }
     }
   } catch (err) {
-    // Fallback to embedded engine if backend offline
+    // Fallback
   }
 
   return await scanWatchlistEmbedded(watchlistStocks, thresholdPct);
@@ -150,8 +149,9 @@ export async function registerSubscriberEmail(email, threshold, muteMarket) {
 /**
  * Triggers an immediate test dip email alert.
  */
-export async function triggerTestAlert(recipientEmail, threshold) {
-  const dips = await scanWatchlistEmbedded(DEFAULT_STOCKS, threshold);
+export async function triggerTestAlert(recipientEmail, threshold, customWatchlist = null) {
+  const listToScan = customWatchlist && customWatchlist.length > 0 ? customWatchlist : DEFAULT_STOCKS;
+  const dips = await scanWatchlistEmbedded(listToScan, threshold);
 
   if (ENGINE_MODE === 'server') {
     try {
@@ -166,7 +166,7 @@ export async function triggerTestAlert(recipientEmail, threshold) {
       const data = await res.json();
       if (data.status === 'triggered') return data;
     } catch (err) {
-      // Fallback below
+      // Fallback
     }
   }
 
@@ -187,10 +187,4 @@ export async function triggerTestAlert(recipientEmail, threshold) {
     dips_found: dips.length,
     message: res.message || `Dispatched on-device alert for ${dips.length} dips to ${recipientEmail}`,
   };
-}
-
-export function badgeLabel(cls) {
-  if (cls === 'market') return 'Market-wide (Temporary Dip)';
-  if (cls === 'company') return 'Company-specific (Genuine Issue)';
-  return 'Mixed Sector Signal';
 }

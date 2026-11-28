@@ -1,10 +1,7 @@
-// ---------------------------------------------------------------------------
-// Background Task Manager — Periodic Scanner for DipRadar Mobile App
-// ---------------------------------------------------------------------------
-
 import * as TaskManager from 'expo-task-manager';
 import * as BackgroundFetch from 'expo-background-fetch';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { scanMarketForDips } from './marketScanner';
 import { scanWatchlistEmbedded } from './embeddedAnalyzer';
 import { sendEmailAlertDirect } from './emailService';
 import { DEFAULT_STOCKS } from '../data/stocks';
@@ -45,31 +42,66 @@ async function triggerSafeNotification(title, body, data = {}) {
   }
 }
 
+export async function requestNotificationPermissions() {
+  if (notificationsModule && typeof notificationsModule.requestPermissionsAsync === 'function') {
+    try {
+      const { status: existingStatus } = await notificationsModule.getPermissionsAsync();
+      let finalStatus = existingStatus;
+      if (existingStatus !== 'granted') {
+        const { status } = await notificationsModule.requestPermissionsAsync();
+        finalStatus = status;
+      }
+      return finalStatus === 'granted';
+    } catch (e) {
+      return false;
+    }
+  }
+  return false;
+}
+
+export function setupNotificationListener(onNotificationTapped) {
+  if (notificationsModule && typeof notificationsModule.addNotificationResponseReceivedListener === 'function') {
+    try {
+      return notificationsModule.addNotificationResponseReceivedListener(response => {
+        const data = response.notification.request.content.data;
+        if (data && data.ticker) {
+          onNotificationTapped(data.ticker);
+        }
+      });
+    } catch (e) {
+      return null;
+    }
+  }
+  return null;
+}
+
 // Define background task execution block
 try {
   TaskManager.defineTask(BACKGROUND_SCANNER_TASK, async () => {
     try {
-      let watchlist = DEFAULT_STOCKS;
-      try {
-        const saved = await AsyncStorage.getItem('@dipradar_watchlist');
-        if (saved) {
-          watchlist = JSON.parse(saved);
-        }
-      } catch (e) {}
+      // Try Yahoo screener first
+      let dips = await scanMarketForDips(3, 'both');
 
-      const dips = await scanWatchlistEmbedded(watchlist, 3.0);
+      // Fallback to embedded analyzer
+      if (!dips || dips.length === 0) {
+        let watchlist = DEFAULT_STOCKS;
+        try {
+          const saved = await AsyncStorage.getItem('@dipradar_watchlist');
+          if (saved) {
+            watchlist = JSON.parse(saved);
+          }
+        } catch (e) {}
+        dips = await scanWatchlistEmbedded(watchlist, 3.0);
+      }
 
       if (dips && dips.length > 0) {
         const topDip = dips[0];
-        const isTemp = topDip.is_temporary || topDip.cls === 'market';
-        const title = isTemp
-          ? `⚡ Value Opportunity: ${topDip.ticker} dipped ${topDip.actual}%`
-          : `⚠️ Market Dip Alert: ${topDip.ticker} dropped ${topDip.actual}%`;
+        const title = `Dip Alert: ${topDip.ticker} dropped ${topDip.actual}%`;
 
         // Trigger local push notification if available
         await triggerSafeNotification(
           title,
-          `${topDip.name} dropped ${topDip.actual}%. Classified as ${topDip.cls.toUpperCase()} dip. Tap for breakdown.`,
+          `${topDip.name} dropped ${topDip.actual}%. Tap to view details.`,
           { ticker: topDip.ticker }
         );
 
@@ -100,7 +132,7 @@ export async function registerBackgroundScanner() {
     const isRegistered = await TaskManager.isTaskRegisteredAsync(BACKGROUND_SCANNER_TASK);
     if (!isRegistered) {
       await BackgroundFetch.registerTaskAsync(BACKGROUND_SCANNER_TASK, {
-        minimumInterval: 15 * 60, // 15 Minutes
+        minimumInterval: 12 * 60 * 60, // 12 Hours
         stopOnTerminate: false,
         startOnBoot: true,
       });

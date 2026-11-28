@@ -1,27 +1,32 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView, Vibration, Modal } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView, Vibration, Modal, BackHandler, Platform, StatusBar as RNStatusBar } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors } from './src/theme/theme';
 import { DEFAULT_STOCKS } from './src/data/stocks';
-import { registerBackgroundScanner } from './src/services/backgroundTaskManager';
+import { registerBackgroundScanner, requestNotificationPermissions, setupNotificationListener } from './src/services/backgroundTaskManager';
 import FeedScreen from './src/screens/FeedScreen';
-import NewsScreen from './src/screens/NewsScreen';
 import WatchlistScreen from './src/screens/WatchlistScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import StockDetailScreen from './src/screens/StockDetailScreen';
 
 const TABS = [
-  { key: 'feed', label: '📡 Feed' },
-  { key: 'news', label: '📰 News' },
-  { key: 'watchlist', label: '📋 List' },
-  { key: 'settings', label: '⚙️ Settings' },
+  { key: 'feed', label: 'Scanner', icon: 'radar' },
+  { key: 'watchlist', label: 'Watchlist', icon: 'bookmark-outline' },
+  { key: 'settings', label: 'Settings', icon: 'tune' },
 ];
 
 export default function App() {
   const [tab, setTab] = useState('feed');
   const [watchlist, setWatchlist] = useState(DEFAULT_STOCKS);
-  const [threshold, setThreshold] = useState(4);
+  const [threshold, setThreshold] = useState(3);
+
+  // Scanner persistent state (survives tab switching and detail screen transitions)
+  const [scannerRegion, setScannerRegion] = useState('both');
+  const [scannerSector, setScannerSector] = useState('All Sectors');
+  const [scannerDips, setScannerDips] = useState([]);
+  const [scannerLastTime, setScannerLastTime] = useState(null);
 
   // Stock Detail navigation state
   const [detailScreen, setDetailScreen] = useState(null); // { ticker, name }
@@ -31,6 +36,13 @@ export default function App() {
 
   useEffect(() => {
     registerBackgroundScanner();
+    requestNotificationPermissions();
+
+    const listener = setupNotificationListener((ticker) => {
+      setDetailScreen({ ticker, name: ticker });
+      setActiveAlert(null);
+    });
+
     const loadWatchlist = async () => {
       try {
         const saved = await AsyncStorage.getItem('@dipradar_watchlist');
@@ -40,6 +52,12 @@ export default function App() {
       } catch (e) {}
     };
     loadWatchlist();
+
+    return () => {
+      if (listener && typeof listener.remove === 'function') {
+        listener.remove();
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -47,6 +65,18 @@ export default function App() {
       AsyncStorage.setItem('@dipradar_watchlist', JSON.stringify(watchlist)).catch(() => {});
     }
   }, [watchlist]);
+
+  useEffect(() => {
+    const backAction = () => {
+      if (detailScreen) {
+        setDetailScreen(null);
+        return true;
+      }
+      return false;
+    };
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => backHandler.remove();
+  }, [detailScreen]);
 
   // Navigate to stock detail
   const openStockDetail = (ticker, name) => {
@@ -67,20 +97,6 @@ export default function App() {
     setActiveAlert(alertData);
   };
 
-  // If viewing stock detail, show that screen instead of tabs
-  if (detailScreen) {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <StatusBar style="light" backgroundColor={colors.bg} />
-        <StockDetailScreen
-          ticker={detailScreen.ticker}
-          name={detailScreen.name}
-          onBack={closeStockDetail}
-        />
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="light" backgroundColor={colors.bg} />
@@ -91,8 +107,8 @@ export default function App() {
           <View style={styles.modalOverlay}>
             <View style={styles.alertCard}>
               <View style={styles.alertHeader}>
-                <View style={styles.alertPulse} />
-                <Text style={styles.alertTitle}>🚨 DIP RADAR ALERT DETECTED</Text>
+                <MaterialIcons name="warning-amber" size={20} color={colors.amber} />
+                <Text style={styles.alertTitle}>DIP ALERT DETECTED</Text>
               </View>
 
               <Text style={styles.alertTicker}>{activeAlert.ticker || 'NVDA'}</Text>
@@ -103,16 +119,8 @@ export default function App() {
                 </Text>
               </Text>
 
-              <View style={styles.alertBadge}>
-                <Text style={styles.alertBadgeText}>
-                  {activeAlert.cls === 'company'
-                    ? '⚠️ COMPANY SPECIFIC (GENUINE ISSUE)'
-                    : '⚡ TEMPORARY MARKET DIP (VALUE BUY)'}
-                </Text>
-              </View>
-
               <Text style={styles.alertReason}>
-                {activeAlert.news || 'Decomposition indicates market-wide drag with intact underlying business fundamentals.'}
+                This stock has dropped past your dip detection threshold. Tap below to inspect full details.
               </Text>
 
               <View style={styles.alertActions}>
@@ -120,7 +128,7 @@ export default function App() {
                   style={styles.alertBtnPrimary}
                   onPress={() => openStockDetail(activeAlert.ticker, activeAlert.name)}
                 >
-                  <Text style={styles.alertBtnPrimaryText}>Inspect Stock Details →</Text>
+                  <Text style={styles.alertBtnPrimaryText}>View Details</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -135,6 +143,7 @@ export default function App() {
         </Modal>
       )}
 
+      {/* Header */}
       <View style={styles.header}>
         <View style={styles.brandRow}>
           <View style={styles.mark} />
@@ -142,79 +151,113 @@ export default function App() {
             Dip<Text style={{ color: colors.amber }}>Radar</Text>
           </Text>
         </View>
-        <Text style={styles.tagline}>market noise or company signal — decide in one glance</Text>
       </View>
 
-      <View style={styles.tabs}>
+      {/* Screen Content — persistent tab rendering */}
+      <View style={{ flex: 1 }}>
+        <View style={[styles.screenContainer, { display: tab === 'feed' ? 'flex' : 'none' }]}>
+          <FeedScreen
+            threshold={threshold}
+            onViewStockDetails={openStockDetail}
+            region={scannerRegion}
+            setRegion={setScannerRegion}
+            sector={scannerSector}
+            setSector={setScannerSector}
+            dips={scannerDips}
+            setDips={setScannerDips}
+            lastScanTime={scannerLastTime}
+            setLastScanTime={setScannerLastTime}
+          />
+        </View>
+
+        <View style={[styles.screenContainer, { display: tab === 'watchlist' ? 'flex' : 'none' }]}>
+          <WatchlistScreen
+            watchlist={watchlist}
+            setWatchlist={setWatchlist}
+            onViewStockDetails={openStockDetail}
+          />
+        </View>
+
+        <View style={[styles.screenContainer, { display: tab === 'settings' ? 'flex' : 'none' }]}>
+          <SettingsScreen
+            threshold={threshold}
+            setThreshold={setThreshold}
+            onTriggerAlert={triggerInAppAlert}
+          />
+        </View>
+      </View>
+
+      {/* Bottom Tab Bar (With generous bottom padding to avoid navbar clipping) */}
+      <View style={styles.tabBar}>
         {TABS.map((t) => (
-          <TouchableOpacity key={t.key} style={styles.tab} onPress={() => setTab(t.key)}>
+          <TouchableOpacity key={t.key} style={styles.tab} onPress={() => setTab(t.key)} activeOpacity={0.7}>
+            <MaterialIcons
+              name={t.icon}
+              size={22}
+              color={tab === t.key ? colors.amber : colors.textFaint}
+            />
             <Text style={[styles.tabText, tab === t.key && styles.tabTextActive]}>{t.label}</Text>
-            {tab === t.key && <View style={styles.tabUnderline} />}
           </TouchableOpacity>
         ))}
       </View>
 
-      {tab === 'feed' && (
-        <FeedScreen
-          watchlist={watchlist}
-          threshold={threshold}
-          onViewStockDetails={openStockDetail}
-          onTriggerAlert={triggerInAppAlert}
-        />
+      {/* Full-Screen Stock Detail Overlay (Preserves FeedScreen in background so back navigation retains state) */}
+      {detailScreen && (
+        <View style={styles.detailOverlay}>
+          <StockDetailScreen
+            ticker={detailScreen.ticker}
+            name={detailScreen.name}
+            onBack={closeStockDetail}
+          />
+        </View>
       )}
-      {tab === 'news' && <NewsScreen watchlist={watchlist} />}
-      {tab === 'watchlist' && (
-        <WatchlistScreen
-          watchlist={watchlist}
-          setWatchlist={setWatchlist}
-          onViewStockDetails={openStockDetail}
-        />
-      )}
-      {tab === 'settings' && (
-        <SettingsScreen
-          threshold={threshold}
-          setThreshold={setThreshold}
-          onTriggerAlert={triggerInAppAlert}
-        />
-      )}
-
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>
-          Personal analytics tool. Not investment advice, not a research report.
-        </Text>
-      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
+  safe: {
+    flex: 1,
+    backgroundColor: colors.bg,
+    paddingTop: Platform.OS === 'android' ? RNStatusBar.currentHeight : 0,
+  },
+  screenContainer: {
+    flex: 1,
+  },
   header: {
     paddingHorizontal: 20,
     paddingTop: 10,
-    paddingBottom: 16,
+    paddingBottom: 10,
+    backgroundColor: colors.bgOuter,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  mark: { width: 9, height: 9, borderRadius: 2, backgroundColor: colors.amber, transform: [{ rotate: '45deg' }] },
-  brand: { fontSize: 19, fontWeight: '800', color: colors.text, letterSpacing: -0.3 },
-  tagline: { fontSize: 11.5, color: colors.textFaint, marginTop: 3, fontFamily: 'monospace' },
-  tabs: {
-    flexDirection: 'row',
-    paddingHorizontal: 8,
-    paddingTop: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
-  },
-  tab: { flex: 1, alignItems: 'center', paddingBottom: 11 },
-  tabText: { fontSize: 11.5, fontWeight: '600', color: colors.textFaint },
-  tabTextActive: { color: colors.amber },
-  tabUnderline: { height: 2, backgroundColor: colors.amber, width: '100%', marginTop: 9, borderRadius: 2 },
-  footer: { paddingVertical: 10, paddingHorizontal: 20, borderTopWidth: 1, borderTopColor: colors.line },
-  footerText: { fontSize: 9.5, color: colors.textFaint, textAlign: 'center', lineHeight: 14 },
+  mark: { width: 10, height: 10, borderRadius: 3, backgroundColor: colors.amber, transform: [{ rotate: '45deg' }] },
+  brand: { fontSize: 20, fontWeight: '900', color: colors.text, letterSpacing: -0.5 },
 
-  // In-app Alert Modal
+  // Bottom Tab Bar (Generous bottom padding for safe rendering above Android/iOS navbars)
+  tabBar: {
+    flexDirection: 'row',
+    backgroundColor: colors.bgOuter,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    paddingBottom: Platform.OS === 'ios' ? 24 : 16,
+    paddingTop: 10,
+  },
+  tab: { flex: 1, alignItems: 'center', gap: 3 },
+  tabText: { fontSize: 10, fontWeight: '600', color: colors.textFaint },
+  tabTextActive: { color: colors.amber, fontWeight: '700' },
+
+  // Full-Screen Stock Detail Overlay
+  detailOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.bg,
+    zIndex: 100,
+    paddingTop: Platform.OS === 'android' ? RNStatusBar.currentHeight : 0,
+  },
+
+  // Alert Modal
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.75)',
@@ -226,7 +269,7 @@ const styles = StyleSheet.create({
     width: '100%',
     backgroundColor: colors.surface,
     borderRadius: 16,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: colors.amber,
     padding: 20,
   },
@@ -235,12 +278,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginBottom: 8,
-  },
-  alertPulse: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.red,
   },
   alertTitle: {
     fontSize: 11,
@@ -258,19 +295,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.textDim,
     marginTop: 2,
-  },
-  alertBadge: {
-    backgroundColor: 'rgba(245,166,35,0.12)',
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    alignSelf: 'flex-start',
-    marginTop: 10,
-  },
-  alertBadgeText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: colors.amber,
   },
   alertReason: {
     fontSize: 12,

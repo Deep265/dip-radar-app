@@ -1,27 +1,69 @@
+// ---------------------------------------------------------------------------
+// DipRadar — Scanner Screen (Scans 480+ Stocks & Market Dips)
+// ---------------------------------------------------------------------------
+
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, StyleSheet } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../theme/theme';
-import { fetchLatestMoves } from '../data/stocks';
+import { scanMarketForDips, clearScannerCache } from '../services/marketScanner';
+import { SECTORS } from '../data/allMarketUniverse';
 import DipCard from '../components/DipCard';
 
-export default function FeedScreen({ watchlist, threshold, onViewStockDetails, onTriggerAlert }) {
-  const [dips, setDips] = useState([]);
-  const [loading, setLoading] = useState(true);
+const REGIONS = [
+  { key: 'both', label: 'All Markets' },
+  { key: 'us', label: 'US' },
+  { key: 'in', label: 'India' },
+];
+
+export default function FeedScreen({
+  threshold,
+  onViewStockDetails,
+  region = 'both',
+  setRegion,
+  sector = 'All Sectors',
+  setSector,
+  dips = [],
+  setDips,
+  lastScanTime,
+  setLastScanTime,
+}) {
+  // Local state fallbacks if parent doesn't provide state handlers
+  const [localRegion, setLocalRegion] = useState('both');
+  const [localSector, setLocalSector] = useState('All Sectors');
+  const [localDips, setLocalDips] = useState([]);
+  const [localTime, setLocalTime] = useState(new Date());
+
+  const activeRegion = setRegion ? region : localRegion;
+  const changeRegion = setRegion || setLocalRegion;
+
+  const activeSector = setSector ? sector : localSector;
+  const changeSector = setSector || setLocalSector;
+
+  const activeDips = setDips ? dips : localDips;
+  const updateDips = setDips || setLocalDips;
+
+  const activeTime = setLastScanTime ? lastScanTime : localTime;
+  const updateTime = setLastScanTime || setLocalTime;
+
+  const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [filter, setFilter] = useState('all');
-  const [asOf, setAsOf] = useState(new Date());
 
   const loadDips = useCallback(async (isRefresh = false) => {
     if (!isRefresh) setLoading(true);
-    const data = await fetchLatestMoves(watchlist, threshold);
-    setDips(data || []);
-    setAsOf(new Date());
+    if (isRefresh) clearScannerCache();
+
+    const results = await scanMarketForDips(threshold, activeRegion, activeSector);
+    updateDips(results || []);
+    updateTime(new Date());
     setLoading(false);
     setRefreshing(false);
-  }, [watchlist, threshold]);
+  }, [threshold, activeRegion, activeSector, updateDips, updateTime]);
 
   useEffect(() => {
-    loadDips();
+    if (activeDips.length === 0 || !activeTime) {
+      loadDips();
+    }
   }, [loadDips]);
 
   const onRefresh = () => {
@@ -29,199 +71,264 @@ export default function FeedScreen({ watchlist, threshold, onViewStockDetails, o
     loadDips(true);
   };
 
-  const handleTestAlert = () => {
-    if (onTriggerAlert) {
-      const topDip = dips.length > 0 ? dips[0] : {
-        ticker: 'NVDA',
-        name: 'NVIDIA Corp',
-        actual: -5.4,
-        cls: 'market',
-        news: 'Broad market technology index profit booking. Fundamental semiconductor demand intact.',
-      };
-      onTriggerAlert(topDip);
-    }
+  const handleRegionChange = (newRegion) => {
+    changeRegion(newRegion);
+    clearScannerCache();
   };
 
-  const filteredDips = dips.filter((d) => {
-    if (filter === 'market') return d.cls === 'market' || d.is_temporary;
-    if (filter === 'company') return d.cls === 'company';
-    return true;
-  });
-
-  const counts = dips.reduce(
-    (acc, d) => ({ ...acc, [d.cls]: (acc[d.cls] || 0) + 1 }),
-    { market: 0, company: 0, mixed: 0 }
-  );
-
-  const isIndian = (ticker) => ticker.endsWith('.NS') || ticker.endsWith('.BO');
-  const indianDips = filteredDips.filter(d => isIndian(d.ticker));
-  const usDips = filteredDips.filter(d => !isIndian(d.ticker));
+  const handleSectorChange = (newSector) => {
+    changeSector(newSector);
+    clearScannerCache();
+  };
 
   return (
     <ScrollView
       style={styles.wrap}
-      contentContainerStyle={{ padding: 16, paddingBottom: 30 }}
+      contentContainerStyle={{ paddingBottom: 110 }}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.amber} />
       }
     >
-      
-      <View style={styles.summaryRow}>
-        <SummaryCard label="Market-wide" value={counts.market} color={colors.textDim} />
-        <SummaryCard label="Company" value={counts.company} color={colors.red} />
-        <SummaryCard label="Mixed" value={counts.mixed} color={colors.amber} />
-      </View>
-
-      {/* Filter Tabs */}
-      <View style={styles.filterRow}>
-        <TouchableOpacity
-          style={[styles.filterChip, filter === 'all' && styles.filterChipActive]}
-          onPress={() => setFilter('all')}
-        >
-          <Text style={[styles.filterText, filter === 'all' && styles.filterTextActive]}>All Dips</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.filterChip, filter === 'market' && styles.filterChipActive]}
-          onPress={() => setFilter('market')}
-        >
-          <Text style={[styles.filterText, filter === 'market' && styles.filterTextActive]}>Temporary Only</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.filterChip, filter === 'company' && styles.filterChipActive]}
-          onPress={() => setFilter('company')}
-        >
-          <Text style={[styles.filterText, filter === 'company' && styles.filterTextActive]}>Company Only</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.refreshRow}>
-        <Text style={styles.asOf}>
-          {asOf.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-        </Text>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          <TouchableOpacity style={styles.testAlertBtn} onPress={handleTestAlert}>
-            <Text style={styles.testAlertText}>⚡ Test Alert</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.refreshBtn} onPress={() => loadDips()}>
-            <View style={styles.dot} />
-            <Text style={styles.refreshText}>{loading ? 'Scanning...' : 'Rescan'}</Text>
+      {/* Header Section */}
+      <View style={styles.headerSection}>
+        <View style={styles.headerTop}>
+          <View>
+            <Text style={styles.headerTitle}>Market Scanner</Text>
+            <Text style={styles.headerSub}>
+              Scanning 480+ major stocks for drops {'>'} {threshold}%
+            </Text>
+          </View>
+          <TouchableOpacity style={styles.scanBtn} onPress={() => loadDips(true)}>
+            <MaterialIcons name="radar" size={16} color={colors.amber} />
+            <Text style={styles.scanBtnText}>{loading ? 'Scanning...' : 'Rescan'}</Text>
           </TouchableOpacity>
         </View>
-      </View>
 
-      {loading ? (
-        <View style={styles.loadingBox}>
-          <ActivityIndicator size="large" color={colors.amber} />
-          <Text style={styles.loadingText}>Scanning {watchlist.length} stocks for dips...</Text>
+        {/* Region Filters */}
+        <View style={styles.regionRow}>
+          {REGIONS.map((r) => (
+            <TouchableOpacity
+              key={r.key}
+              style={[styles.regionChip, activeRegion === r.key && styles.regionChipActive]}
+              onPress={() => handleRegionChange(r.key)}
+            >
+              <Text style={[styles.regionText, activeRegion === r.key && styles.regionTextActive]}>
+                {r.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </View>
-      ) : filteredDips.length === 0 ? (
-        <View style={styles.empty}>
-          <Text style={styles.emptyBig}>◇</Text>
-          <Text style={styles.emptyText}>
-            No dips matching filter criteria past your {threshold}% threshold right now.{'\n'}
-            Try switching filters or adjusting threshold in Settings.
+
+        {/* Sector Filters (Horizontal Scroll) */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.sectorScroll}
+          contentContainerStyle={{ gap: 6, paddingVertical: 4 }}
+        >
+          {SECTORS.map((s) => (
+            <TouchableOpacity
+              key={s}
+              style={[styles.sectorChip, activeSector === s && styles.sectorChipActive]}
+              onPress={() => handleSectorChange(s)}
+            >
+              <Text style={[styles.sectorText, activeSector === s && styles.sectorTextActive]}>
+                {s}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        {/* Status Bar */}
+        <View style={styles.statusBar}>
+          <View style={styles.statusLeft}>
+            <View style={[styles.statusDot, { backgroundColor: colors.green }]} />
+            <Text style={styles.statusText}>
+              {activeSector === 'All Sectors' ? 'All Sectors' : activeSector} · {activeRegion.toUpperCase()}
+            </Text>
+          </View>
+          <Text style={styles.statusTime}>
+            {activeDips.length} dips found · {activeTime ? new Date(activeTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
           </Text>
         </View>
-      ) : (
-        <View>
-          {usDips.length > 0 && (
-            <View style={styles.marketSection}>
-              <Text style={styles.marketTitle}>🇺🇸 US Markets</Text>
-              {usDips.map((d) => (
-                <DipCard
-                  key={d.ticker}
-                  dip={d}
-                  onViewDetails={(ticker, name) => onViewStockDetails && onViewStockDetails(ticker, name)}
-                />
-              ))}
-            </View>
-          )}
+      </View>
 
-          {indianDips.length > 0 && (
-            <View style={[styles.marketSection, { marginTop: usDips.length > 0 ? 10 : 0 }]}>
-              <Text style={styles.marketTitle}>🇮🇳 Indian Markets</Text>
-              {indianDips.map((d) => (
-                <DipCard
-                  key={d.ticker}
-                  dip={d}
-                  onViewDetails={(ticker, name) => onViewStockDetails && onViewStockDetails(ticker, name)}
-                />
-              ))}
-            </View>
-          )}
-        </View>
-      )}
+      {/* Content */}
+      <View style={styles.content}>
+        {loading ? (
+          <View style={styles.loadingBox}>
+            <ActivityIndicator size="large" color={colors.amber} />
+            <Text style={styles.loadingText}>Scanning {activeSector} across {activeRegion}...</Text>
+          </View>
+        ) : activeDips.length === 0 ? (
+          <View style={styles.empty}>
+            <MaterialIcons name="check-circle-outline" size={48} color={colors.line} />
+            <Text style={styles.emptyTitle}>No Dips Detected</Text>
+            <Text style={styles.emptyText}>
+              No stocks in {activeSector} have fallen more than {threshold}% today.{'\n'}
+              Pull down to refresh or adjust parameters in Settings.
+            </Text>
+          </View>
+        ) : (
+          activeDips.map((d) => (
+            <DipCard
+              key={d.ticker}
+              dip={d}
+              onViewDetails={(ticker, name) => onViewStockDetails && onViewStockDetails(ticker, name)}
+            />
+          ))
+        )}
+      </View>
     </ScrollView>
-  );
-}
-
-function SummaryCard({ label, value, color }) {
-  return (
-    <View style={styles.summaryCard}>
-      <Text style={[styles.summaryNum, { color }]}>{value}</Text>
-      <Text style={styles.summaryLbl}>{label}</Text>
-    </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: colors.bg },
-  summaryRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
-  summaryCard: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 12,
-    padding: 10,
+  headerSection: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 10,
+    backgroundColor: colors.bgOuter,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
   },
-  summaryNum: { fontFamily: 'monospace', fontSize: 20, fontWeight: '700' },
-  summaryLbl: { fontSize: 10.5, color: colors.textFaint, marginTop: 2, textTransform: 'uppercase' },
-  filterRow: { flexDirection: 'row', gap: 6, marginBottom: 12 },
-  filterChip: {
-    flex: 1,
-    paddingVertical: 7,
-    paddingHorizontal: 8,
-    borderRadius: 8,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-    alignItems: 'center',
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
   },
-  filterChipActive: { backgroundColor: colors.surface2, borderColor: colors.amber },
-  filterText: { fontSize: 11, fontWeight: '600', color: colors.textFaint },
-  filterTextActive: { color: colors.amber, fontWeight: '700' },
-  refreshRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  asOf: { fontFamily: 'monospace', fontSize: 10.5, color: colors.textFaint },
-  refreshBtn: {
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  headerSub: {
+    fontSize: 12,
+    color: colors.textDim,
+    marginTop: 2,
+  },
+  scanBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 20,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-  },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.green },
-  refreshText: { fontSize: 11.5, fontWeight: '600', color: colors.text },
-  testAlertBtn: {
-    backgroundColor: 'rgba(245,166,35,0.15)',
+    gap: 5,
+    backgroundColor: 'rgba(245,166,35,0.1)',
     borderWidth: 1,
     borderColor: colors.amber,
     borderRadius: 20,
-    paddingVertical: 6,
+    paddingVertical: 7,
     paddingHorizontal: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  testAlertText: { fontSize: 11.5, fontWeight: '700', color: colors.amber },
-  loadingBox: { paddingVertical: 40, alignItems: 'center' },
-  loadingText: { color: colors.textFaint, fontSize: 12, marginTop: 10 },
-  empty: { alignItems: 'center', paddingVertical: 50, paddingHorizontal: 20 },
-  emptyBig: { fontSize: 28, color: colors.textFaint, marginBottom: 10 },
-  emptyText: { color: colors.textFaint, textAlign: 'center', fontSize: 13, lineHeight: 19 },
-  marketSection: { marginBottom: 10 },
-  marketTitle: { fontSize: 13, fontWeight: '800', color: colors.text, marginBottom: 12, marginLeft: 4, letterSpacing: 0.5 },
+  scanBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.amber,
+  },
+  regionRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 10,
+  },
+  regionChip: {
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  regionChipActive: {
+    backgroundColor: 'rgba(245,166,35,0.12)',
+    borderColor: colors.amber,
+  },
+  regionText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textFaint,
+  },
+  regionTextActive: {
+    color: colors.amber,
+    fontWeight: '700',
+  },
+  sectorScroll: {
+    marginTop: 8,
+  },
+  sectorChip: {
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    backgroundColor: colors.surface2,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  sectorChipActive: {
+    backgroundColor: colors.amber,
+    borderColor: colors.amber,
+  },
+  sectorText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textDim,
+  },
+  sectorTextActive: {
+    color: '#1A1200',
+    fontWeight: '800',
+  },
+  statusBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  statusLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  statusText: {
+    fontSize: 11,
+    color: colors.textDim,
+    fontWeight: '600',
+  },
+  statusTime: {
+    fontSize: 11,
+    fontFamily: 'monospace',
+    color: colors.textFaint,
+  },
+  content: {
+    padding: 16,
+  },
+  loadingBox: {
+    paddingVertical: 60,
+    alignItems: 'center',
+  },
+  loadingText: {
+    color: colors.textFaint,
+    fontSize: 13,
+    marginTop: 12,
+    fontWeight: '500',
+  },
+  empty: {
+    alignItems: 'center',
+    paddingVertical: 50,
+    paddingHorizontal: 20,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.textDim,
+    marginTop: 12,
+  },
+  emptyText: {
+    color: colors.textFaint,
+    textAlign: 'center',
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: 6,
+  },
 });

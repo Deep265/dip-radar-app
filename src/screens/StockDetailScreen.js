@@ -21,6 +21,7 @@ import PriceChart from '../components/PriceChart';
 import FinancialChart from '../components/FinancialChart';
 import SentimentBadge from '../components/SentimentBadge';
 import IndicatorGauge from '../components/IndicatorGauge';
+import { MaterialIcons } from '@expo/vector-icons';
 
 function fmt(num, decimals = 2) {
   if (num === null || num === undefined) return '—';
@@ -104,7 +105,8 @@ export default function StockDetailScreen({ ticker, name, onBack }) {
     return (
       <View style={styles.loadingContainer}>
         <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-          <Text style={styles.backText}>← Back</Text>
+          <MaterialIcons name="arrow-back" size={22} color={colors.amber} />
+          <Text style={styles.backText}>Back</Text>
         </TouchableOpacity>
         <ActivityIndicator size="large" color={colors.amber} style={{ marginTop: 60 }} />
         <Text style={styles.loadingText}>Loading {ticker} data...</Text>
@@ -132,29 +134,30 @@ export default function StockDetailScreen({ ticker, name, onBack }) {
       {/* Back Button + Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-          <Text style={styles.backText}>← Back</Text>
+          <MaterialIcons name="arrow-back" size={22} color={colors.amber} />
+          <Text style={styles.backText}>Back</Text>
         </TouchableOpacity>
 
-        <View style={styles.headerContent}>
-          <View>
-            <Text style={styles.tickerText}>{ticker}</Text>
-            <Text style={styles.nameText}>{price.longName || price.shortName || name || ticker}</Text>
-            {profile.sector ? (
-              <Text style={styles.sectorText}>{profile.sector} • {profile.industry}</Text>
-            ) : null}
-          </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={styles.priceText}>{fmt(price.currentPrice)}</Text>
-            <Text style={[styles.changeText, { color: isPositive ? colors.green : colors.red }]}>
-              {isPositive ? '+' : ''}{fmt(changePct)}%
+        <View style={styles.heroSection}>
+          <Text style={styles.heroTicker}>{ticker} <Text style={styles.heroExchange}>{price.exchange}</Text></Text>
+          <Text style={styles.heroName}>{price.longName || price.shortName || name || ticker}</Text>
+          
+          <View style={styles.heroPriceRow}>
+            <Text style={styles.heroPrice}>
+              <Text style={styles.heroCurrency}>{price.currency === 'INR' ? '₹' : (price.currency === 'USD' ? '$' : '')}</Text>
+              {fmt(price.currentPrice)}
             </Text>
-            <Text style={styles.exchangeText}>{price.exchange} • {price.currency}</Text>
+            <View style={[styles.heroChangeBadge, { backgroundColor: isPositive ? 'rgba(0,217,89,0.15)' : 'rgba(255,59,48,0.15)' }]}>
+              <Text style={[styles.heroChangeText, { color: isPositive ? colors.green : colors.red }]}>
+                {isPositive ? '▲' : '▼'} {fmt(Math.abs(changePct))}%
+              </Text>
+            </View>
           </View>
         </View>
       </View>
 
       {/* ═══════════════ Price Summary Card ═══════════════ */}
-      <SectionCard title="📊 Price Summary">
+      <SectionCard title="Price Summary" icon="insights">
         <View style={styles.statsGrid}>
           <StatItem label="Day High" value={fmt(price.dayHigh)} />
           <StatItem label="Day Low" value={fmt(price.dayLow)} />
@@ -168,7 +171,7 @@ export default function StockDetailScreen({ ticker, name, onBack }) {
       </SectionCard>
 
       {/* ═══════════════ Price Chart ═══════════════ */}
-      <SectionCard title="📈 Price Chart">
+      <SectionCard title="Price Chart" icon="show-chart">
         <PriceChart
           chartData={chart}
           activeRange={chartRange}
@@ -177,8 +180,11 @@ export default function StockDetailScreen({ ticker, name, onBack }) {
         />
       </SectionCard>
 
+      {/* ═══════════════ Returns Calculator ═══════════════ */}
+      <ReturnsSection chartData={summary?.fullChartData || chart} currentPrice={price.currentPrice} currency={price.currency} />
+
       {/* ═══════════════ Technical Indicators ═══════════════ */}
-      <SectionCard title="🎯 Technical Indicators">
+      <SectionCard title="Technical Indicators" icon="radar">
         {indicators ? (
           <View>
             <View style={styles.indicatorRow}>
@@ -214,12 +220,12 @@ export default function StockDetailScreen({ ticker, name, onBack }) {
             <View style={styles.trendRow}>
               {indicators.goldenCross && (
                 <View style={styles.trendBadge}>
-                  <Text style={[styles.trendBadgeText, { color: colors.green }]}>✦ Golden Cross</Text>
+                  <Text style={[styles.trendBadgeText, { color: colors.green }]}>Golden Cross</Text>
                 </View>
               )}
               {indicators.deathCross && (
                 <View style={[styles.trendBadge, { borderColor: colors.red }]}>
-                  <Text style={[styles.trendBadgeText, { color: colors.red }]}>⚠ Death Cross</Text>
+                  <Text style={[styles.trendBadgeText, { color: colors.red }]}>Death Cross</Text>
                 </View>
               )}
               <View style={[styles.trendBadge, { borderColor: indicators.trend === 'bullish' ? colors.green : indicators.trend === 'bearish' ? colors.red : colors.textFaint }]}>
@@ -235,7 +241,7 @@ export default function StockDetailScreen({ ticker, name, onBack }) {
       </SectionCard>
 
       {/* ═══════════════ Key Statistics ═══════════════ */}
-      <SectionCard title="📋 Key Statistics">
+      <SectionCard title="Key Statistics" icon="analytics">
         <View style={styles.statsGrid}>
           <StatItem label="P/E Ratio" value={fmt(keyStats.pe, 1)} />
           <StatItem label="EPS" value={fmt(keyStats.eps)} />
@@ -264,7 +270,7 @@ export default function StockDetailScreen({ ticker, name, onBack }) {
       </SectionCard>
 
       {/* ═══════════════ Financials (Revenue & Profit) ═══════════════ */}
-      <SectionCard title="💰 Financials (Year over Year)">
+      <SectionCard title="Financials (Year over Year)" icon="attach-money">
         <FinancialChart data={financials.annual} currency={price.currency} />
 
         {/* Tabular data */}
@@ -292,7 +298,7 @@ export default function StockDetailScreen({ ticker, name, onBack }) {
 
       {/* ═══════════════ Balance Sheet ═══════════════ */}
       {balanceSheet.length > 0 && (
-        <SectionCard title="🏦 Balance Sheet">
+        <SectionCard title="Balance Sheet" icon="account-balance">
           <View style={styles.statsGrid}>
             <StatItem label="Total Assets" value={fmtLarge(balanceSheet[0]?.totalAssets)} />
             <StatItem label="Total Liabilities" value={fmtLarge(balanceSheet[0]?.totalLiabilities)} />
@@ -304,7 +310,7 @@ export default function StockDetailScreen({ ticker, name, onBack }) {
       )}
 
       {/* ═══════════════ News & Sentiment ═══════════════ */}
-      <SectionCard title="📰 News & Sentiment">
+      <SectionCard title="News & Sentiment" icon="article">
         {news.length === 0 ? (
           <Text style={styles.noDataText}>No recent news found for {ticker}</Text>
         ) : (
@@ -333,7 +339,7 @@ export default function StockDetailScreen({ ticker, name, onBack }) {
 
       {/* ═══════════════ Company Profile ═══════════════ */}
       {profile.description ? (
-        <SectionCard title="🏢 About">
+        <SectionCard title="About" icon="business">
           <Text style={styles.aboutText} numberOfLines={expandedSection.about ? undefined : 4}>
             {profile.description}
           </Text>
@@ -361,10 +367,76 @@ export default function StockDetailScreen({ ticker, name, onBack }) {
 // Sub-components
 // ---------------------------------------------------------------------------
 
-function SectionCard({ title, children }) {
+function ReturnsSection({ chartData, currentPrice, currency }) {
+  if (!chartData || chartData.length < 5 || !currentPrice) return null;
+
+  const currSymbol = currency === 'INR' ? '₹' : currency === 'USD' ? '$' : '';
+  const now = Date.now();
+  const periods = [
+    { label: '1 Month', days: 30 },
+    { label: '3 Months', days: 90 },
+    { label: '6 Months', days: 180 },
+    { label: '1 Year', days: 365 },
+  ];
+
+  const results = periods.map((p) => {
+    const targetTimestamp = (now - p.days * 86400000) / 1000;
+    // Find closest data point to the target date
+    let closest = chartData[0];
+    let minDiff = Math.abs((closest.timestamp || 0) - targetTimestamp);
+    for (const d of chartData) {
+      const diff = Math.abs((d.timestamp || 0) - targetTimestamp);
+      if (diff < minDiff && d.close !== null) {
+        minDiff = diff;
+        closest = d;
+      }
+    }
+    const pastPrice = closest?.close;
+    if (!pastPrice || pastPrice <= 0) return { ...p, pct: null };
+    const pct = ((currentPrice - pastPrice) / pastPrice) * 100;
+    return { ...p, pct: Number(pct.toFixed(2)), pastPrice: Number(pastPrice.toFixed(2)) };
+  }).filter((r) => r.pct !== null);
+
+  if (results.length === 0) return null;
+
   return (
     <View style={styles.sectionCard}>
-      <Text style={styles.sectionTitle}>{title}</Text>
+      <View style={styles.sectionHeader}>
+        <MaterialIcons name="trending-up" size={18} color={colors.amber} style={{ marginRight: 6 }} />
+        <Text style={styles.sectionTitle}>Returns</Text>
+      </View>
+      <View style={styles.returnsGrid}>
+        {results.map((r) => {
+          const isPos = r.pct >= 0;
+          return (
+            <View key={r.label} style={styles.returnItem}>
+              <Text style={styles.returnLabel}>{r.label}</Text>
+              <View style={styles.returnValueRow}>
+                <MaterialIcons
+                  name={isPos ? 'arrow-upward' : 'arrow-downward'}
+                  size={14}
+                  color={isPos ? colors.green : colors.red}
+                />
+                <Text style={[styles.returnValue, { color: isPos ? colors.green : colors.red }]}>
+                  {isPos ? '+' : ''}{r.pct}%
+                </Text>
+              </View>
+              <Text style={styles.returnSub}>{currSymbol}{r.pastPrice}</Text>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function SectionCard({ title, icon, children }) {
+  return (
+    <View style={styles.sectionCard}>
+      <View style={styles.sectionHeader}>
+        {icon && <MaterialIcons name={icon} size={18} color={colors.amber} style={{ marginRight: 6 }} />}
+        <Text style={styles.sectionTitle}>{title}</Text>
+      </View>
       {children}
     </View>
   );
@@ -425,6 +497,9 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.line,
   },
   backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     marginBottom: 12,
   },
   backText: {
@@ -432,86 +507,147 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
-  headerContent: {
+  returnsGrid: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    flexWrap: 'wrap',
+    gap: 8,
   },
-  tickerText: {
-    fontFamily: 'monospace',
-    fontSize: 20,
-    fontWeight: '800',
-    color: colors.text,
+  returnItem: {
+    width: '47%',
+    backgroundColor: colors.surface2,
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
-  nameText: {
-    fontSize: 13,
+  returnLabel: {
+    fontSize: 12,
     color: colors.textDim,
-    marginTop: 2,
-    maxWidth: 200,
+    fontWeight: '500',
+    marginBottom: 6,
   },
-  sectorText: {
-    fontSize: 10.5,
-    color: colors.textFaint,
-    marginTop: 2,
+  returnValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
-  priceText: {
+  returnValue: {
     fontFamily: 'monospace',
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: '800',
-    color: colors.text,
   },
-  changeText: {
+  returnSub: {
     fontFamily: 'monospace',
-    fontSize: 14,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  exchangeText: {
     fontSize: 10,
     color: colors.textFaint,
+    marginTop: 4,
+  },
+  headerContent: {
+    marginTop: 8,
+  },
+  heroSection: {
+    marginTop: 10,
+  },
+  heroTicker: {
+    fontFamily: 'monospace',
+    fontSize: 24,
+    fontWeight: '900',
+    color: colors.text,
+    letterSpacing: 0.5,
+  },
+  heroExchange: {
+    fontSize: 14,
+    color: colors.textDim,
+    fontWeight: '600',
+  },
+  heroName: {
+    fontSize: 14,
+    color: colors.textDim,
     marginTop: 2,
+    fontWeight: '500',
+  },
+  heroPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    marginTop: 12,
+    gap: 12,
+  },
+  heroPrice: {
+    fontFamily: 'monospace',
+    fontSize: 42,
+    fontWeight: '900',
+    color: colors.text,
+    letterSpacing: -1,
+  },
+  heroCurrency: {
+    fontSize: 24,
+    color: colors.textDim,
+    marginRight: 2,
+  },
+  heroChangeBadge: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    marginBottom: 4,
+  },
+  heroChangeText: {
+    fontFamily: 'monospace',
+    fontSize: 16,
+    fontWeight: '800',
   },
 
   // Section Card
   sectionCard: {
-    margin: 12,
-    marginBottom: 4,
+    marginHorizontal: 16,
+    marginTop: 16,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 14,
-    padding: 14,
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
   },
   sectionTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '800',
     color: colors.text,
-    marginBottom: 10,
   },
 
   // Stats Grid
   statsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 4,
+    gap: 8,
   },
   statItem: {
     width: '48%',
     backgroundColor: colors.surface2,
-    borderRadius: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    marginBottom: 4,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    marginBottom: 2,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   statLabel: {
-    fontSize: 10,
-    color: colors.textFaint,
-    marginBottom: 2,
+    fontSize: 11.5,
+    color: colors.textDim,
+    marginBottom: 4,
+    fontWeight: '500',
   },
   statValue: {
     fontFamily: 'monospace',
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '800',
     color: colors.text,
   },
 

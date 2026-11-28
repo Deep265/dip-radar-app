@@ -1,10 +1,10 @@
 // ---------------------------------------------------------------------------
-// DipRadar — Price Chart Component (SVG-based)
+// DipRadar — Interactive Price Chart (react-native-gifted-charts)
 // ---------------------------------------------------------------------------
 
-import React, { useState } from 'react';
+import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
-import Svg, { Path, Line, Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { LineChart } from 'react-native-gifted-charts';
 import { colors } from '../theme/theme';
 
 const RANGES = [
@@ -17,117 +17,117 @@ const RANGES = [
 ];
 
 export default function PriceChart({ chartData, onRangeChange, activeRange = '1mo', loading = false }) {
-  const [touchIndex, setTouchIndex] = useState(null);
-  const screenWidth = Dimensions.get('window').width - 48;
-  const chartHeight = 180;
-  const padding = { top: 10, bottom: 20, left: 0, right: 0 };
+  const screenWidth = Dimensions.get('window').width - 64;
 
   if (!chartData || chartData.length === 0) {
     return (
-      <View style={[styles.container, { height: chartHeight + 60 }]}>
+      <View style={styles.container}>
         <Text style={styles.noData}>{loading ? 'Loading chart...' : 'No chart data available'}</Text>
         <RangeSelector activeRange={activeRange} onRangeChange={onRangeChange} />
       </View>
     );
   }
 
-  const prices = chartData.map((d) => d.close).filter((c) => c !== null);
-  const minPrice = Math.min(...prices);
-  const maxPrice = Math.max(...prices);
-  const priceRange = maxPrice - minPrice || 1;
+  // Prepare data for gifted-charts
+  const prices = chartData
+    .map((d) => d.close)
+    .filter((c) => c !== null && !isNaN(c));
 
-  const drawWidth = screenWidth - padding.left - padding.right;
-  const drawHeight = chartHeight - padding.top - padding.bottom;
-
-  const points = prices.map((price, i) => ({
-    x: padding.left + (i / (prices.length - 1 || 1)) * drawWidth,
-    y: padding.top + drawHeight - ((price - minPrice) / priceRange) * drawHeight,
-  }));
-
-  // Create smooth path
-  const pathD = points.reduce((acc, point, i) => {
-    if (i === 0) return `M ${point.x} ${point.y}`;
-    return `${acc} L ${point.x} ${point.y}`;
-  }, '');
-
-  // Area fill path
-  const areaD = `${pathD} L ${points[points.length - 1].x} ${chartHeight - padding.bottom} L ${points[0].x} ${chartHeight - padding.bottom} Z`;
+  if (prices.length === 0) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.noData}>No valid price data</Text>
+        <RangeSelector activeRange={activeRange} onRangeChange={onRangeChange} />
+      </View>
+    );
+  }
 
   const isPositive = prices[prices.length - 1] >= prices[0];
   const lineColor = isPositive ? colors.green : colors.red;
 
-  const touchedData = touchIndex !== null && chartData[touchIndex] ? chartData[touchIndex] : null;
+  // Downsample for performance if too many points
+  const maxPoints = 120;
+  let sampledData = chartData.filter((d) => d.close !== null && !isNaN(d.close));
+  if (sampledData.length > maxPoints) {
+    const step = Math.ceil(sampledData.length / maxPoints);
+    sampledData = sampledData.filter((_, i) => i % step === 0);
+    // Always include the last point
+    const last = chartData.filter((d) => d.close !== null && !isNaN(d.close));
+    if (last.length > 0) {
+      sampledData[sampledData.length - 1] = last[last.length - 1];
+    }
+  }
+
+  const lineData = sampledData.map((d, i) => ({
+    value: d.close,
+    date: d.date || '',
+    dataPointText: '',
+    label: '',
+  }));
+
+  // Show sparse x-axis labels
+  const labelInterval = Math.max(1, Math.floor(lineData.length / 5));
+  lineData.forEach((item, i) => {
+    if (i % labelInterval === 0 || i === lineData.length - 1) {
+      const dateStr = sampledData[i]?.date || '';
+      item.label = dateStr.substring(5); // MM-DD format
+    }
+  });
+
+  const chartWidth = Math.max(screenWidth, lineData.length * 4);
 
   return (
     <View style={styles.container}>
-      {/* Touch tooltip */}
-      {touchedData && (
-        <View style={styles.tooltip}>
-          <Text style={styles.tooltipPrice}>
-            {touchedData.close?.toFixed(2)}
-          </Text>
-          <Text style={styles.tooltipDate}>{touchedData.date}</Text>
-        </View>
-      )}
-
-      <Svg width={screenWidth} height={chartHeight}>
-        <Defs>
-          <LinearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={lineColor} stopOpacity="0.25" />
-            <Stop offset="1" stopColor={lineColor} stopOpacity="0.02" />
-          </LinearGradient>
-        </Defs>
-
-        {/* Grid lines */}
-        {[0.25, 0.5, 0.75].map((pct) => (
-          <Line
-            key={pct}
-            x1={0}
-            y1={padding.top + drawHeight * pct}
-            x2={screenWidth}
-            y2={padding.top + drawHeight * pct}
-            stroke={colors.line}
-            strokeWidth={0.5}
-            strokeDasharray="4,4"
-          />
-        ))}
-
-        {/* Area fill */}
-        <Path d={areaD} fill="url(#areaGrad)" />
-
-        {/* Price line */}
-        <Path d={pathD} stroke={lineColor} strokeWidth={2} fill="none" />
-
-        {/* Touch indicator */}
-        {touchIndex !== null && points[touchIndex] && (
-          <>
-            <Line
-              x1={points[touchIndex].x}
-              y1={padding.top}
-              x2={points[touchIndex].x}
-              y2={chartHeight - padding.bottom}
-              stroke={colors.textFaint}
-              strokeWidth={1}
-              strokeDasharray="3,3"
-            />
-            <Circle
-              cx={points[touchIndex].x}
-              cy={points[touchIndex].y}
-              r={4}
-              fill={lineColor}
-              stroke={colors.bg}
-              strokeWidth={2}
-            />
-          </>
-        )}
-      </Svg>
-
-      {/* Price labels */}
-      <View style={styles.priceLabels}>
-        <Text style={styles.priceLabel}>{maxPrice.toFixed(2)}</Text>
-        <Text style={styles.priceLabel}>{((maxPrice + minPrice) / 2).toFixed(2)}</Text>
-        <Text style={styles.priceLabel}>{minPrice.toFixed(2)}</Text>
-      </View>
+      <LineChart
+        data={lineData}
+        width={chartWidth}
+        height={200}
+        color={lineColor}
+        thickness={2}
+        hideDataPoints
+        curved
+        areaChart
+        startFillColor={lineColor}
+        startOpacity={0.3}
+        endFillColor={lineColor}
+        endOpacity={0.01}
+        spacing={Math.max(3, chartWidth / lineData.length)}
+        backgroundColor={colors.surface}
+        rulesColor={colors.line}
+        rulesType="dashed"
+        yAxisColor="transparent"
+        xAxisColor={colors.line}
+        yAxisTextStyle={styles.axisText}
+        xAxisLabelTextStyle={styles.axisLabel}
+        noOfSections={4}
+        scrollAnimation
+        isAnimated
+        animationDuration={600}
+        pointerConfig={{
+          pointerStripColor: colors.textFaint,
+          pointerStripWidth: 1,
+          pointerColor: lineColor,
+          radius: 5,
+          pointerLabelWidth: 120,
+          pointerLabelHeight: 50,
+          activatePointersOnLongPress: true,
+          autoAdjustPointerLabelPosition: true,
+          pointerLabelComponent: (items) => {
+            const item = items[0];
+            if (!item) return null;
+            return (
+              <View style={styles.tooltipContainer}>
+                <Text style={styles.tooltipPrice}>
+                  {item.value?.toFixed(2)}
+                </Text>
+                <Text style={styles.tooltipDate}>
+                  {item.date || ''}
+                </Text>
+              </View>
+            );
+          },
+        }}
+      />
 
       <RangeSelector activeRange={activeRange} onRangeChange={onRangeChange} />
     </View>
@@ -162,44 +162,46 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: 60,
   },
-  tooltip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 4,
-    paddingHorizontal: 4,
-  },
-  tooltipPrice: {
-    fontFamily: 'monospace',
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.amber,
-  },
-  tooltipDate: {
-    fontSize: 11,
-    color: colors.textFaint,
-  },
-  priceLabels: {
-    position: 'absolute',
-    right: 4,
-    top: 10,
-    bottom: 40,
-    justifyContent: 'space-between',
-  },
-  priceLabel: {
+  axisText: {
     fontFamily: 'monospace',
     fontSize: 9,
     color: colors.textFaint,
   },
+  axisLabel: {
+    fontFamily: 'monospace',
+    fontSize: 8,
+    color: colors.textFaint,
+    width: 50,
+  },
+  tooltipContainer: {
+    backgroundColor: colors.surface2,
+    borderWidth: 1,
+    borderColor: colors.amber,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    alignItems: 'center',
+  },
+  tooltipPrice: {
+    fontFamily: 'monospace',
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.amber,
+  },
+  tooltipDate: {
+    fontSize: 10,
+    color: colors.textFaint,
+    marginTop: 2,
+  },
   rangeRow: {
     flexDirection: 'row',
     gap: 4,
-    marginTop: 8,
+    marginTop: 12,
   },
   rangeBtn: {
     flex: 1,
-    paddingVertical: 6,
-    borderRadius: 6,
+    paddingVertical: 7,
+    borderRadius: 8,
     backgroundColor: colors.surface2,
     alignItems: 'center',
   },

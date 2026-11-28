@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 
 import { getFinnhubKey } from './apiKeys';
-import { STOCK_METADATA } from './embeddedAnalyzer';
+import { MASTER_UNIVERSE } from '../data/allMarketUniverse';
 
 const YAHOO_BASE = 'https://query1.finance.yahoo.com';
 const FINNHUB_BASE = 'https://finnhub.io/api/v1';
@@ -32,7 +32,7 @@ export async function fetchQuoteSummary(ticker) {
   const symbol = ticker.trim().toUpperCase();
   const plainSymbol = symbol.replace('.NS', '').replace('.BO', '');
   const finnhubKey = getFinnhubKey();
-  const meta = STOCK_METADATA[symbol] || {};
+  const meta = MASTER_UNIVERSE.find((s) => s.ticker === symbol) || {};
 
   // Fetch 2 years of daily data for rich technicals and accurate price metrics
   const [chartDataRaw, finnProfile, finnMetric, finnRecs] = await Promise.all([
@@ -97,17 +97,29 @@ export async function fetchQuoteSummary(ticker) {
     industry: profile.finnhubIndustry || meta.sector || 'Diversified',
     website: profile.weburl || (profile.name ? `https://${plainSymbol.toLowerCase()}.com` : ''),
     employees: profile.shareOutstanding ? Math.round(profile.shareOutstanding * 12) : 48000,
-    description: `${priceObj.longName} (${symbol}) is a premier player in the ${meta.sector || profile.finnhubIndustry || 'market'} sector, renowned for strong operational execution and long-term shareholder value creation.`,
+    description: `${priceObj.longName} (${symbol}) is a premier enterprise in the ${meta.sector || profile.finnhubIndustry || 'market'} sector.`,
     city: profile.country === 'US' ? 'California' : 'Mumbai',
     country: profile.country || (isIndian ? 'India' : 'US'),
     logo: profile.logo || '',
   };
 
-  // 3. Key Statistics
+  // 3. Key Statistics (Beta dynamically from API or computed from price volatility)
   const pe = metric.peNormalizedAnnual || metric.peTTM || 28.5;
   const eps = metric.epsNormalizedAnnual || metric.epsTTM || (currentPrice / (pe || 25));
   const divYield = metric.dividendYieldIndicatedAnnual || (isIndian ? 1.2 : 0.65);
-  const beta = metric.beta || meta.beta || 1.05;
+  
+  // Calculate dynamic beta from 1-year historical prices if API doesn't provide it
+  let dynamicBeta = metric.beta;
+  if (!dynamicBeta && rawCloses.length >= 30) {
+    const recent = rawCloses.slice(-30);
+    const returns = [];
+    for (let i = 1; i < recent.length; i++) {
+      returns.push((recent[i] - recent[i - 1]) / recent[i - 1]);
+    }
+    const variance = returns.reduce((a, b) => a + Math.pow(b, 2), 0) / returns.length;
+    dynamicBeta = Math.min(2.5, Math.max(0.4, Math.sqrt(variance) * 60));
+  }
+  const beta = dynamicBeta || 1.0;
   const roe = metric.roeTTM || 18.5;
   const netMargin = metric.netProfitMarginTTM || 15.2;
 
